@@ -27,6 +27,7 @@ const ComunicadosAlumno = lazy(() => import('./pages/ComunicadosAlumno'));
 const Pensiones = lazy(() => import('./pages/Pensiones'));
 const ReportePagos = lazy(() => import('./pages/ReportePagos'));
 const DashboardPagos = lazy(() => import('./pages/DashboardPagos'));
+const PuntualidadPagos = lazy(() => import('./pages/PuntualidadPagos'));
 const Cobranzas = lazy(() => import('./pages/Cobranzas'));
 const ImprimirRecibos = lazy(() => import('./pages/ImprimirRecibos'));
 const ImportarPagosExcel = lazy(() => import('./pages/ImportarPagosExcel'));
@@ -154,6 +155,10 @@ function App() {
 
             <Route path="/dashboard-pagos" element={
               <ProtectedRoute roles={[SUPER_ADMIN, ADMIN]}><DashboardPagos /></ProtectedRoute>
+            } />
+
+            <Route path="/puntualidad-pagos" element={
+              <ProtectedRoute roles={[SUPER_ADMIN, ADMIN]}><PuntualidadPagos /></ProtectedRoute>
             } />
 
             <Route path="/cobranzas" element={

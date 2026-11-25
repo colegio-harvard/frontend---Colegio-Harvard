@@ -13,3 +13,4 @@ export const aplicarImportacionPensiones = (formData) => apiClient.post('/pensio
 export const exportarReportePagosExcel = (params = {}) => apiClient.get('/pensiones/reporte-pagos/exportar-excel', { params, responseType: 'blob' });
 export const exportarDeudoresPensionesExcel = (params) => apiClient.get('/pensiones/deudores/exportar-excel', { params, responseType: 'blob' });
 export const dashboardPensiones = () => apiClient.get('/pensiones/dashboard');
+export const reportePuntualidadPagos = (params = {}) => apiClient.get('/pensiones/puntualidad', { params });
