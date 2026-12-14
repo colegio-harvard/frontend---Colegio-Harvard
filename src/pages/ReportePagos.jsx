@@ -3,7 +3,8 @@ import toast from 'react-hot-toast';
 import Card from '../components/ui/Card';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { cuadriculaPensiones, obtenerPlantilla, exportarReportePagosExcel, listarTicketsPension } from '../services/pensionesService';
-import { abrirRecibosParaPdf } from '../utils/recibosPensionPrint';
+import { listarVentasInventario } from '../services/inventarioService';
+import { abrirResumenPagosParaPdf } from '../utils/recibosPensionPrint';
 import { HiCheck, HiClock, HiCurrencyDollar, HiDownload, HiMinus, HiPrinter, HiSearch, HiX } from 'react-icons/hi';
 import { ModalPago } from './Pensiones';
 
@@ -284,19 +285,41 @@ const ReportePagos = () => {
     }
     const alumno = alumnosFiltrados[0];
     try {
-      const { data } = await listarTicketsPension({ buscar: alumno.codigo_alumno });
-      const recibos = (data.data || [])
-        .filter((item) => item.alumno?.id === alumno.id && item.ticket)
-        .map((item) => item.ticket);
-      if (recibos.length === 0) {
-        toast.error('El alumno no tiene recibos emitidos en el año escolar activo');
+      const [pensiones, ventas] = await Promise.all([
+        listarTicketsPension({ buscar: alumno.codigo_alumno }),
+        listarVentasInventario({ id_alumno: alumno.id }),
+      ]);
+      const pagosPensiones = (pensiones.data.data || [])
+        .filter((item) => item.alumno?.id === alumno.id)
+        .map((item) => ({
+          recibo: item.codigo,
+          fecha: item.fecha_pago,
+          concepto: item.concepto || 'Pago de pensión',
+          monto: item.monto,
+        }));
+      const pagosVentas = (ventas.data.data || [])
+        .filter((venta) => Number(venta.monto_pagado) > 0)
+        .map((venta) => ({
+          recibo: venta.codigo,
+          fecha: venta.fecha,
+          concepto: venta.items?.map((item) => `${item.variante?.producto?.nombre || 'Producto'}${item.variante?.nombre && item.variante.nombre !== 'Única' ? ` · ${item.variante.nombre}` : ''} ×${item.cantidad}`).join(', ') || 'Venta de inventario',
+          monto: venta.monto_pagado,
+        }));
+      const movimientos = [...pagosPensiones, ...pagosVentas]
+        .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+      if (movimientos.length === 0) {
+        toast.error('El alumno no tiene pagos registrados');
         return;
       }
-      if (!abrirRecibosParaPdf(recibos)) {
-        toast.error('Permita ventanas emergentes para abrir los recibos');
+      const alumnoResumen = {
+        ...alumno,
+        aula: alumno.aula ? `${alumno.aula.grado?.nombre || ''} ${alumno.aula.seccion || ''}`.trim() : '-',
+      };
+      if (!abrirResumenPagosParaPdf({ alumno: alumnoResumen, movimientos })) {
+        toast.error('Permita ventanas emergentes para abrir el resumen de pagos');
       }
     } catch (err) {
-      toast.error(err.response?.data?.error || 'No se pudieron preparar los recibos');
+      toast.error(err.response?.data?.error || 'No se pudo preparar el resumen de pagos');
     }
   };
   if (loading) return <LoadingSpinner />;
@@ -312,10 +335,10 @@ const ReportePagos = () => {
           <button
             onClick={descargarRecibosPdf}
             disabled={alumnosFiltrados.length !== 1}
-            title={alumnosFiltrados.length === 1 ? 'Abrir recibos para imprimir o guardar en PDF' : 'Busca un único alumno para habilitar los recibos'}
+            title={alumnosFiltrados.length === 1 ? 'Abrir resumen completo para imprimir o guardar en PDF' : 'Busca un único alumno para habilitar el resumen'}
             className="inline-flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-800 disabled:cursor-not-allowed disabled:bg-primary-300"
           >
-            <HiPrinter className="h-4 w-4" /> Recibos PDF
+            <HiPrinter className="h-4 w-4" /> Resumen PDF
           </button>
           <button
             onClick={descargarReporteAlumno}
@@ -360,7 +383,7 @@ const ReportePagos = () => {
             </select>
           </div>
         </div>
-        <p className="mt-3 text-xs text-primary-800/55">Busca un único alumno. “Recibos PDF” abre los comprobantes oficiales para guardarlos como PDF; el Excel queda solo para control administrativo.</p>
+        <p className="mt-3 text-xs text-primary-800/55">Busca un único alumno. “Resumen PDF” reúne todos sus pagos: pensiones, matrícula, materiales, ventas de inventario y otros conceptos; el Excel queda solo para control administrativo.</p>
       </Card>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-6">

@@ -13,7 +13,7 @@ export const fusionarProductoInventario = (id, idDestino) => apiClient.post(`/in
 export const renombrarCategoriaInventario = (categoria, nombre) => apiClient.put(`/inventario/categorias/${encodeURIComponent(categoria)}`, { nombre });
 export const listarMovimientosInventario = () => apiClient.get('/inventario/movimientos');
 export const registrarMovimientoInventario = data => apiClient.post('/inventario/movimientos', data);
-export const listarVentasInventario = () => apiClient.get('/inventario/ventas');
+export const listarVentasInventario = (params = {}) => apiClient.get('/inventario/ventas', { params });
 export const registrarVentaInventario = data => apiClient.post('/inventario/ventas', data);
 export const obtenerReciboInventario = codigo => apiClient.get(`/inventario/recibo/${encodeURIComponent(codigo)}`);
 export const obtenerReporteEconomicoInventario = params => apiClient.get('/inventario/reporte-economico', { params });

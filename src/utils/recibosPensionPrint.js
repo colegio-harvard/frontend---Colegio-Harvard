@@ -57,3 +57,33 @@ export const abrirRecibosParaPdf = (tickets) => {
   win.document.close();
   return true;
 };
+
+const fechaCorta = (value) => {
+  const fecha = new Date(value);
+  return Number.isNaN(fecha.getTime()) ? String(value || '-') : fecha.toLocaleDateString('es-PE', {
+    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'America/Lima',
+  });
+};
+
+export const resumenPagosHtml = ({ alumno, movimientos }) => {
+  const total = movimientos.reduce((suma, movimiento) => suma + Number(movimiento.monto || 0), 0);
+  const filas = movimientos.map((movimiento) => `<tr>
+    <td>${escapeHtml(movimiento.recibo)}</td>
+    <td>${escapeHtml(fechaCorta(movimiento.fecha))}</td>
+    <td>${escapeHtml(movimiento.concepto)}</td>
+    <td class="monto">${escapeHtml(formatMonto(movimiento.monto))}</td>
+    <td><span class="pagado">Pagado</span></td>
+  </tr>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8" /><title>Resumen de pagos</title><style>
+    @page { size:A4 portrait; margin:14mm; } *{box-sizing:border-box} body{margin:0;color:#311b1b;font:12px Arial,sans-serif;background:#fff}.header{border-bottom:2px solid #b88614;padding-bottom:12px;display:flex;justify-content:space-between;gap:20px}.colegio{font:700 22px Georgia,serif;color:#8b1d1d}.subtitulo{margin-top:3px;color:#a87909;font-size:11px}.fecha{font-size:11px;text-align:right}.titulo{margin:20px 0 14px;text-align:center;font:700 24px Georgia,serif;color:#8b1d1d}.datos{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;border:1px solid #dec78e;border-radius:8px;background:#fffaf1;padding:13px;margin-bottom:16px}.dato b{color:#8b1d1d}.dato{line-height:1.5}table{width:100%;border-collapse:collapse}th{background:#8b1d1d;color:#fff;padding:10px 8px;text-align:left;font-size:11px}td{padding:10px 8px;border-bottom:1px solid #e8dccb;vertical-align:top}.monto{text-align:right;font-weight:700;white-space:nowrap}.pagado{display:inline-block;padding:3px 7px;border-radius:12px;background:#d9f5df;color:#176434;font-size:10px;font-weight:700}.total{margin:20px 0 0 auto;width:240px;display:flex;justify-content:space-between;align-items:center;border:2px solid #bf8c18;border-radius:7px;padding:11px 13px;font-size:16px;font-weight:700}.total span:last-child{color:#8b1d1d;font-size:20px}.pie{margin-top:28px;border-top:1px solid #dec78e;padding-top:9px;color:#67594b;font-size:10px}@media screen{body{background:#f7f0e6;padding:18px}main{width:210mm;min-height:297mm;margin:auto;padding:14mm;background:white;box-shadow:0 3px 16px #0002}}@media print{main{padding:0}}
+  </style></head><body><main><header class="header"><div><div class="colegio">Colegio Harvard</div><div class="subtitulo">Sistema de Gestión Escolar</div></div><div class="fecha"><b>Generado:</b> ${escapeHtml(fechaCorta(new Date()))}</div></header><h1 class="titulo">Resumen de pagos del alumno</h1><section class="datos"><div class="dato"><b>Alumno:</b> ${escapeHtml(alumno.nombre_completo)}<br/><b>Código:</b> ${escapeHtml(alumno.codigo_alumno || '-')}</div><div class="dato"><b>Aula:</b> ${escapeHtml(alumno.aula || '-')}<br/><b>DNI:</b> ${escapeHtml(alumno.dni || '-')}</div></section><table><thead><tr><th>N.º de recibo</th><th>Fecha</th><th>Concepto / detalle</th><th class="monto">Monto pagado</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table><div class="total"><span>Total pagado</span><span>${escapeHtml(formatMonto(total))}</span></div><footer class="pie">Este documento resume todos los pagos registrados para el alumno, incluidos pensiones, matrícula, materiales, ventas de inventario y otros conceptos. Cada operación puede validarse con su número de recibo.</footer></main><script>window.onload=()=>setTimeout(()=>window.print(),350);</script></body></html>`;
+};
+
+export const abrirResumenPagosParaPdf = (datos) => {
+  const win = window.open('', '_blank', 'width=900,height=760');
+  if (!win) return false;
+  win.document.open();
+  win.document.write(resumenPagosHtml(datos));
+  win.document.close();
+  return true;
+};
