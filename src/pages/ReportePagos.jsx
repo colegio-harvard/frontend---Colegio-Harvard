@@ -253,21 +253,26 @@ const ReportePagos = () => {
   const resumenGeneral = useMemo(() => calcularResumen(alumnosFiltrados, plantilla), [alumnosFiltrados, plantilla]);
 
 
-  const descargarBackupPagos = async () => {
+  const descargarReporteAlumno = async () => {
+    if (alumnosFiltrados.length !== 1) {
+      toast.error('Busca y selecciona un único alumno para descargar su reporte individual');
+      return;
+    }
+    const alumno = alumnosFiltrados[0];
     try {
-      const res = await exportarReportePagosExcel();
+      const res = await exportarReportePagosExcel({ id_alumno: alumno.id });
       const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `reporte-pagos-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      link.download = `reporte-pagos-${alumno.codigo_alumno || alumno.id}-${new Date().toISOString().slice(0, 10)}.xlsx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success('Backup de pagos descargado');
+      toast.success('Reporte individual de pagos descargado');
     } catch (err) {
-      toast.error('No se pudo descargar el backup de pagos');
+      toast.error(err.response?.data?.error || 'No se pudo descargar el reporte de pagos');
     }
   };
   if (loading) return <LoadingSpinner />;
@@ -279,8 +284,13 @@ const ReportePagos = () => {
           <h1 className="page-title">Reporte de Pagos</h1>
           <p className="text-sm text-primary-800/60">Ordenado por Inicial, Primaria y Secundaria.</p>
         </div>
-        <button onClick={descargarBackupPagos} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700">
-          <HiDownload className="h-4 w-4" /> Descargar Excel
+        <button
+          onClick={descargarReporteAlumno}
+          disabled={alumnosFiltrados.length !== 1}
+          title={alumnosFiltrados.length === 1 ? 'Descargar pagos del alumno encontrado' : 'Busca un único alumno para habilitar el reporte'}
+          className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-300"
+        >
+          <HiDownload className="h-4 w-4" /> Reporte del alumno
         </button>
       </div>
 
@@ -316,6 +326,7 @@ const ReportePagos = () => {
             </select>
           </div>
         </div>
+        <p className="mt-3 text-xs text-primary-800/55">Busca un único alumno para descargar sus recibos pagados. La lista de deudores se mantiene separada en Pensiones.</p>
       </Card>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
