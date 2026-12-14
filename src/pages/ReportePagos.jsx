@@ -2,8 +2,9 @@
 import toast from 'react-hot-toast';
 import Card from '../components/ui/Card';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
-import { cuadriculaPensiones, obtenerPlantilla, exportarReportePagosExcel } from '../services/pensionesService';
-import { HiCheck, HiClock, HiCurrencyDollar, HiDownload, HiMinus, HiSearch, HiX } from 'react-icons/hi';
+import { cuadriculaPensiones, obtenerPlantilla, exportarReportePagosExcel, listarTicketsPension } from '../services/pensionesService';
+import { abrirRecibosParaPdf } from '../utils/recibosPensionPrint';
+import { HiCheck, HiClock, HiCurrencyDollar, HiDownload, HiMinus, HiPrinter, HiSearch, HiX } from 'react-icons/hi';
 import { ModalPago } from './Pensiones';
 
 const formatMonto = (monto) => {
@@ -275,6 +276,29 @@ const ReportePagos = () => {
       toast.error(err.response?.data?.error || 'No se pudo descargar el reporte de pagos');
     }
   };
+
+  const descargarRecibosPdf = async () => {
+    if (alumnosFiltrados.length !== 1) {
+      toast.error('Busca y selecciona un único alumno para abrir sus recibos');
+      return;
+    }
+    const alumno = alumnosFiltrados[0];
+    try {
+      const { data } = await listarTicketsPension({ buscar: alumno.codigo_alumno });
+      const recibos = (data.data || [])
+        .filter((item) => item.alumno?.id === alumno.id && item.ticket)
+        .map((item) => item.ticket);
+      if (recibos.length === 0) {
+        toast.error('El alumno no tiene recibos emitidos en el año escolar activo');
+        return;
+      }
+      if (!abrirRecibosParaPdf(recibos)) {
+        toast.error('Permita ventanas emergentes para abrir los recibos');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'No se pudieron preparar los recibos');
+    }
+  };
   if (loading) return <LoadingSpinner />;
 
   return (
@@ -284,14 +308,24 @@ const ReportePagos = () => {
           <h1 className="page-title">Reporte de Pagos</h1>
           <p className="text-sm text-primary-800/60">Ordenado por Inicial, Primaria y Secundaria.</p>
         </div>
-        <button
-          onClick={descargarReporteAlumno}
-          disabled={alumnosFiltrados.length !== 1}
-          title={alumnosFiltrados.length === 1 ? 'Descargar pagos del alumno encontrado' : 'Busca un único alumno para habilitar el reporte'}
-          className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-300"
-        >
-          <HiDownload className="h-4 w-4" /> Reporte del alumno
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={descargarRecibosPdf}
+            disabled={alumnosFiltrados.length !== 1}
+            title={alumnosFiltrados.length === 1 ? 'Abrir recibos para imprimir o guardar en PDF' : 'Busca un único alumno para habilitar los recibos'}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-800 disabled:cursor-not-allowed disabled:bg-primary-300"
+          >
+            <HiPrinter className="h-4 w-4" /> Recibos PDF
+          </button>
+          <button
+            onClick={descargarReporteAlumno}
+            disabled={alumnosFiltrados.length !== 1}
+            title={alumnosFiltrados.length === 1 ? 'Descargar Excel administrativo del alumno' : 'Busca un único alumno para habilitar el reporte'}
+            className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:border-emerald-100 disabled:bg-emerald-50 disabled:text-emerald-300"
+          >
+            <HiDownload className="h-4 w-4" /> Excel administrativo
+          </button>
+        </div>
       </div>
 
       <Card className="mb-4">
@@ -326,7 +360,7 @@ const ReportePagos = () => {
             </select>
           </div>
         </div>
-        <p className="mt-3 text-xs text-primary-800/55">Busca un único alumno para descargar sus recibos pagados. La lista de deudores se mantiene separada en Pensiones.</p>
+        <p className="mt-3 text-xs text-primary-800/55">Busca un único alumno. “Recibos PDF” abre los comprobantes oficiales para guardarlos como PDF; el Excel queda solo para control administrativo.</p>
       </Card>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
