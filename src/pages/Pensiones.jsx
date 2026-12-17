@@ -594,10 +594,10 @@ const PensionAdmin = () => {
       {/* Cuadricula */}
       <Card>
         <div className="overflow-x-auto">
-          <table className="min-w-full">
+          <table className="pensiones-cuadricula min-w-full">
             <thead>
               <tr className="bg-cream-50">
-                <th className="px-3 py-2 text-left text-xs font-medium text-gold-600 uppercase">Alumno</th>
+                <th className="pensiones-alumno-fijo px-3 py-2 text-left text-xs font-medium text-gold-600 uppercase">Alumno</th>
                 <th className="px-3 py-2 text-left text-xs font-medium text-gold-600 uppercase">DNI</th>
                 <th className="px-3 py-2 text-left text-xs font-medium text-gold-600 uppercase">Padre/Apoderado</th>
                 <th className="px-3 py-2 text-left text-xs font-medium text-gold-600 uppercase">Aula</th>
@@ -612,7 +612,7 @@ const PensionAdmin = () => {
             <tbody>
               {paginatedData.map(alumno => (
                 <tr key={alumno.id} className="border-t hover:bg-cream-50">
-                  <td className="px-3 py-2 whitespace-nowrap">
+                  <td className="pensiones-alumno-fijo px-3 py-2 whitespace-nowrap">
                     <div className="text-sm font-medium text-primary-800">{alumno.nombre_completo}</div>
                     <div className="text-xs text-gold-600">{alumno.codigo_alumno}</div>
                   </td>
