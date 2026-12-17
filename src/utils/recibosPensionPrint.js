@@ -87,3 +87,18 @@ export const abrirResumenPagosParaPdf = (datos) => {
   win.document.close();
   return true;
 };
+
+export const comprobanteConjuntoHtml = ({ alumno, tickets }) => {
+  const total = tickets.reduce((suma, ticket) => suma + Number(ticket.monto || ticket.ticket?.pension?.monto_pagado_en_ticket || 0), 0);
+  const filas = tickets.map((ticket) => `<tr><td>${escapeHtml(ticket.codigo || ticket.ticket?.codigo)}</td><td>${escapeHtml(fechaCorta(ticket.fecha_pago || ticket.ticket?.fecha_pago))}</td><td>${escapeHtml(ticket.concepto || ticket.ticket?.pension?.concepto || 'Pago de pensión')}</td><td class="monto">${escapeHtml(formatMonto(ticket.monto || ticket.ticket?.pension?.monto_pagado_en_ticket))}</td></tr>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8" /><title>Comprobante consolidado de pago</title><style>@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{margin:0;color:#311b1b;font:12px Arial,sans-serif;background:#fff}.header{border-bottom:2px solid #b88614;padding-bottom:12px;display:flex;justify-content:space-between;gap:20px}.colegio{font:700 22px Georgia,serif;color:#8b1d1d}.subtitulo{margin-top:3px;color:#a87909;font-size:11px}.fecha{font-size:11px;text-align:right}.titulo{margin:20px 0 14px;text-align:center;font:700 24px Georgia,serif;color:#8b1d1d}.datos{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;border:1px solid #dec78e;border-radius:8px;background:#fffaf1;padding:13px;margin-bottom:16px}.dato b{color:#8b1d1d}.dato{line-height:1.5}table{width:100%;border-collapse:collapse}th{background:#8b1d1d;color:#fff;padding:10px 8px;text-align:left;font-size:11px}td{padding:10px 8px;border-bottom:1px solid #e8dccb;vertical-align:top}.monto{text-align:right;font-weight:700;white-space:nowrap}.total{margin:20px 0 0 auto;width:250px;display:flex;justify-content:space-between;align-items:center;border:2px solid #bf8c18;border-radius:7px;padding:11px 13px;font-size:16px;font-weight:700}.total span:last-child{color:#8b1d1d;font-size:20px}.pie{margin-top:28px;border-top:1px solid #dec78e;padding-top:9px;color:#67594b;font-size:10px}@media screen{body{background:#f7f0e6;padding:18px}main{width:210mm;min-height:297mm;margin:auto;padding:14mm;background:white;box-shadow:0 3px 16px #0002}}@media print{main{padding:0}}</style></head><body><main><header class="header"><div><div class="colegio">Colegio Harvard</div><div class="subtitulo">Sistema de Gestión Escolar</div></div><div class="fecha"><b>Generado:</b> ${escapeHtml(fechaCorta(new Date()))}</div></header><h1 class="titulo">Comprobante consolidado de pago</h1><section class="datos"><div class="dato"><b>Alumno:</b> ${escapeHtml(alumno.nombre_completo)}<br/><b>Código:</b> ${escapeHtml(alumno.codigo_alumno || '-')}</div><div class="dato"><b>Aula:</b> ${escapeHtml(alumno.aula || '-')}<br/><b>DNI:</b> ${escapeHtml(alumno.dni || '-')}</div></section><table><thead><tr><th>Ticket</th><th>Fecha</th><th>Concepto</th><th class="monto">Monto pagado</th></tr></thead><tbody>${filas}</tbody></table><div class="total"><span>Total recibido</span><span>${escapeHtml(formatMonto(total))}</span></div><footer class="pie">Este comprobante reúne ${tickets.length} pago(s) registrados en la misma entrega. Los tickets indicados se conservan individualmente y son la evidencia verificable de cada concepto.</footer></main><script>window.onload=()=>setTimeout(()=>window.print(),350);</script></body></html>`;
+};
+
+export const abrirComprobanteConjuntoParaPdf = (datos) => {
+  const win = window.open('', '_blank', 'width=900,height=760');
+  if (!win) return false;
+  win.document.open();
+  win.document.write(comprobanteConjuntoHtml(datos));
+  win.document.close();
+  return true;
+};
