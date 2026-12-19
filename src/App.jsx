@@ -42,6 +42,7 @@ const CarnetView = lazy(() => import('./pages/CarnetView'));
 const AulaDetalle = lazy(() => import('./pages/AulaDetalle'));
 const AlumnoDetalle = lazy(() => import('./pages/AlumnoDetalle'));
 const Libretas = lazy(() => import('./pages/Libretas'));
+const RecuperacionAcademica = lazy(() => import('./pages/RecuperacionAcademica'));
 const ReciboPublico = lazy(() => import('./pages/ReciboPublico'));
 const Matriculas = lazy(() => import('./pages/Matriculas'));
 const MatriculaPublica = lazy(() => import('./pages/MatriculaPublica'));
@@ -217,6 +218,9 @@ function App() {
 
             <Route path="/libretas" element={
               <ProtectedRoute roles={[SUPER_ADMIN, TUTOR, DOCENTE]}><Libretas /></ProtectedRoute>
+            } />
+            <Route path="/recuperacion-academica" element={
+              <ProtectedRoute roles={[SUPER_ADMIN, ADMIN]}><RecuperacionAcademica /></ProtectedRoute>
             } />
           </Route>
 
