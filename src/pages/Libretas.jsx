@@ -791,14 +791,17 @@ export default function Libretas() {
       return;
     }
     const responsablesAula = [...new Set(asignacionesAula.map((a) => String(a.id_docente)))];
-    const periodoAbierto = (data?.periodos || []).find((p) => p.estado === "ABIERTO");
+    const periodosDisponibles = [...(data?.periodos || [])].sort(
+      (a, b) => Number(b.numero) - Number(a.numero),
+    );
+    const periodoParaConsulta = periodosDisponibles.find((p) => p.estado === "ABIERTO") || periodosDisponibles[0];
     setAlumnoBusquedaSeleccionado(alumno);
     setResultadosBusqueda([]);
     setBusquedaAlumno(alumno.codigo_alumno);
     setDocenteFiltro(responsablesAula.length === 1 ? responsablesAula[0] : "TODOS");
     setAulaNotasId(String(alumno.id_aula));
     setAsigId("");
-    if (periodoAbierto) setPeriodoId(String(periodoAbierto.id));
+    if (periodoParaConsulta) setPeriodoId(String(periodoParaConsulta.id));
     setGradebook(null);
   };
   const aulasConducta = useMemo(() => {
@@ -826,6 +829,7 @@ export default function Libretas() {
   const periodo = data?.periodos.find(
     (p) => String(p.id) === String(periodoId),
   );
+  const periodoSoloLectura = Boolean(periodo && periodo.estado !== "ABIERTO");
   useEffect(() => {
     periodoSeleccionadoParaImpresion = Number(periodo?.numero) || 1;
   }, [periodo?.numero]);
@@ -899,6 +903,7 @@ export default function Libretas() {
   }, [busquedaAlumno, alumnoBusquedaSeleccionado]);
   const saveNotas = async () => {
     if (!asigId) return toast.error("Seleccione un curso para registrar notas");
+    if (periodoSoloLectura) return toast.error("El bimestre está cerrado y solo se puede consultar");
     try {
       let motivoGuardar = motivo.trim();
       const modificaNotaExistente = (gradebook?.alumnos || []).some((alumno) => {
@@ -955,6 +960,7 @@ export default function Libretas() {
   };
   const saveComment = async (alumno) => {
     if (!comentarios[alumno]) return;
+    if (periodoSoloLectura) return toast.error("El bimestre está cerrado y solo se puede consultar");
     try {
       await api.guardarComentarioDocente({
         id_asignacion: Number(asigId),
@@ -1363,6 +1369,11 @@ export default function Libretas() {
             alumnoBusquedaSeleccionado={alumnoBusquedaSeleccionado}
             onSeleccionar={seleccionarAlumnoGlobal}
           />
+          {periodoSoloLectura && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <b>{periodo?.nombre} está cerrado.</b> Se muestran las notas registradas en modo solo lectura; no es posible modificarlas.
+            </p>
+          )}
           {gradebook && (
             <>
               {!cursoSeleccionado && (
@@ -1404,6 +1415,7 @@ export default function Libretas() {
                                 className={`input-field w-24 text-center font-bold ${notas[a.id] !== "" && Number(notas[a.id]) <= 10 ? "text-red-600" : "text-blue-700"}`}
                                 value={notas[a.id] ?? ""}
                                 placeholder="00–20"
+                                disabled={periodoSoloLectura}
                                 onChange={(e) =>
                                   setNotas({ ...notas, [a.id]: e.target.value })
                                 }
@@ -1416,6 +1428,7 @@ export default function Libretas() {
                             <select
                               className="input-field min-w-20"
                               value={notas[a.id] || ""}
+                              disabled={periodoSoloLectura}
                               onChange={(e) =>
                                 setNotas({ ...notas, [a.id]: e.target.value })
                               }
@@ -1434,6 +1447,7 @@ export default function Libretas() {
                               <select
                                 className="input-field min-w-64"
                                 value={comentarios[a.id] || ""}
+                              disabled={periodoSoloLectura}
                                 onChange={(e) =>
                                   setComentarios({
                                     ...comentarios,
@@ -1452,6 +1466,7 @@ export default function Libretas() {
                             <td>
                               <button
                                 className="btn-gold"
+                                disabled={periodoSoloLectura}
                                 onClick={() => saveComment(a.id)}
                               >
                                 Guardar
@@ -1501,7 +1516,7 @@ export default function Libretas() {
               )}
               {cursoSeleccionado && <div className="flex justify-end">
                 <button
-                  disabled={!admin && periodo?.estado !== "ABIERTO"}
+                  disabled={periodoSoloLectura}
                   className="btn-primary"
                   onClick={saveNotas}
                 >
