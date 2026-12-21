@@ -11,14 +11,18 @@ import {
 } from '../services/cobranzasService';
 
 const moneda = (value) => `S/ ${Number(value || 0).toLocaleString('es-PE', { minimumFractionDigits: 2 })}`;
+const PLANTILLA_PERSONALIZADA = `Estimado(a) {APODERADO}:\n\nNos comunicamos respecto a {ALUMNO}.\n\n{DETALLE_DEUDA}\n\nTotal pendiente: {TOTAL_PENDIENTE}\n\nAgradecemos comunicarse con el colegio para cualquier consulta.\n\nCOLEGIO HARVARD.`;
+const MARCADORES_PERSONALIZADOS = ['{APODERADO}', '{ALUMNO}', '{DETALLE_DEUDA}', '{TOTAL_PENDIENTE}'];
 const modeloMensaje = (envio) => {
   if (!envio) return '';
   const conceptos = envio.conceptos.map(x => `${x.concepto || x.clave_mes}: S/${Number(x.saldo).toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`);
-  return envio.mensaje
+  let modelo = envio.mensaje
     .replace(conceptos.join('\n'), '[DETALLE DE DEUDA]')
     .replace(conceptos.join(', '), '[DETALLE DE DEUDA]')
     .replaceAll(envio.alumno, '[NOMBRE DEL ESTUDIANTE]')
     .replace(/Total( pendiente)?:? S\/\d+(?:[.,]\d+)*/, (_, pendiente) => `Total${pendiente || ''}: S/[TOTAL PENDIENTE]`);
+  if (envio.apoderado) modelo = modelo.replaceAll(envio.apoderado, '[APODERADO]');
+  return modelo;
 };
 const motivo = {
   COMPROMISO_VIGENTE: 'Compromiso vigente',
@@ -48,13 +52,28 @@ export default function Cobranzas() {
     { nivel: 2, nombre: 'Segundo aviso', descripcion: 'Seguimiento con un tono más firme.', color: 'border-amber-300 bg-amber-50 text-amber-900', icono: '🟡' },
     { nivel: 3, nombre: 'Citación obligatoria', descripcion: 'Solicita la presencia del apoderado en el colegio.', color: 'border-orange-300 bg-orange-50 text-orange-900', icono: '🟠' },
     { nivel: 4, nombre: 'Último aviso', descripcion: 'Regularización inmediata y atención prioritaria.', color: 'border-red-300 bg-red-50 text-red-900', icono: '🔴' },
+    { nivel: 5, nombre: 'Mensaje personalizado', descripcion: 'Redacta un mensaje para esta ocasión.', color: 'border-primary-300 bg-primary-50 text-primary-900', icono: '✍️' },
   ];
-  const iniciarPreparacion = () => setDialogo({ paso: 'TIPO', canal, ids: [...seleccionados], nivel: 1, mensajes: [] });
+  const iniciarPreparacion = () => setDialogo({ paso: 'TIPO', canal, ids: [...seleccionados], nivel: 1, mensajes: [], mensajePersonalizado: PLANTILLA_PERSONALIZADA });
   const revisarNivel = async (nivel) => {
+    if (nivel === 5) {
+      setDialogo({ ...dialogo, paso: 'PERSONALIZADO', nivel, mensajes: [] });
+      return;
+    }
     setProcesando(true);
     try {
       const { data } = await prepararMensajesCobranza(dialogo.canal, dialogo.ids, { nivel, vista_previa: true });
       setDialogo({ ...dialogo, paso: 'PREVIA', nivel, mensajes: data.data?.preparados || [], omitidos: data.data?.omitidos?.length || 0 });
+    } catch (error) { toast.error(error.response?.data?.error || 'No se pudo obtener la vista previa'); }
+    finally { setProcesando(false); }
+  };
+  const revisarMensajePersonalizado = async () => {
+    const mensajePersonalizado = dialogo.mensajePersonalizado?.trim();
+    if (!mensajePersonalizado) return toast.error('Escribe el mensaje personalizado antes de continuar');
+    setProcesando(true);
+    try {
+      const { data } = await prepararMensajesCobranza(dialogo.canal, dialogo.ids, { nivel: 5, mensaje_personalizado: mensajePersonalizado, vista_previa: true });
+      setDialogo({ ...dialogo, paso: 'PREVIA', nivel: 5, mensajePersonalizado, mensajes: data.data?.preparados || [], omitidos: data.data?.omitidos?.length || 0 });
     } catch (error) { toast.error(error.response?.data?.error || 'No se pudo obtener la vista previa'); }
     finally { setProcesando(false); }
   };
@@ -112,7 +131,7 @@ export default function Cobranzas() {
     if (!seleccionados.size) return toast.error('Selecciona al menos una deuda');
     setProcesando(true);
     try {
-      const { data } = await prepararMensajesCobranza(dialogo.canal, dialogo.ids, { nivel: dialogo.nivel, revisados: dialogo.mensajes.map(({ id_alumno, mensaje }) => ({ id_alumno, mensaje })) });
+      const { data } = await prepararMensajesCobranza(dialogo.canal, dialogo.ids, { nivel: dialogo.nivel, ...(dialogo.nivel === 5 ? { mensaje_personalizado: dialogo.mensajePersonalizado } : {}), revisados: dialogo.mensajes.map(({ id_alumno, mensaje }) => ({ id_alumno, mensaje })) });
       setCola(data.data?.preparados || []);
       setDialogo(null);
       setTimeout(() => document.getElementById('mensajes-preparados')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
@@ -184,14 +203,20 @@ export default function Cobranzas() {
 
   return (
     <div className="space-y-6">
-      {dialogo && <Modal isOpen onClose={() => !procesando && setDialogo(null)} title={dialogo.paso === 'TIPO' ? 'Seleccione el tipo de mensaje que desea preparar' : 'Revise el modelo del mensaje'} size="xl">
+      {dialogo && <Modal isOpen onClose={() => !procesando && setDialogo(null)} title={dialogo.paso === 'TIPO' ? 'Seleccione el tipo de mensaje que desea preparar' : dialogo.paso === 'PERSONALIZADO' ? 'Redacte el mensaje personalizado' : 'Revise el modelo del mensaje'} size="xl">
         {dialogo.paso === 'TIPO' ? <div className="space-y-3">
-          {dialogo.canal === 'SMS' && <p className="text-sm text-gray-600">SMS conserva su recordatorio actual. Los cuatro niveles están disponibles para WhatsApp.</p>}
+          {dialogo.canal === 'SMS' && <p className="text-sm text-gray-600">SMS conserva su recordatorio actual. Los niveles y el mensaje personalizado están disponibles para WhatsApp.</p>}
           {(dialogo.canal === 'SMS' ? niveles.slice(0, 1) : niveles).map(tipo => <button key={tipo.nivel} type="button" disabled={procesando} onClick={() => revisarNivel(tipo.nivel)} className={`w-full rounded-xl border-2 p-4 text-left ${tipo.color}`}><span className="block font-bold">{tipo.icono} {tipo.nivel}. {tipo.nombre}</span><span className="mt-1 block text-sm">{tipo.descripcion}</span></button>)}
           <p className="text-sm text-gray-600">Seleccionar un nivel solo muestra la vista previa; no prepara ni envía mensajes.</p>
           <button type="button" disabled={procesando} className="inline-flex items-center justify-center rounded-lg border-2 border-primary-500 bg-white px-4 py-2 font-semibold text-primary-700 transition hover:bg-primary-50 hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => setDialogo(null)}>Cancelar</button>
+        </div> : dialogo.paso === 'PERSONALIZADO' ? <div className="space-y-4">
+          <div className="rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-900"><p className="font-bold">Mensaje único para esta preparación</p><p className="mt-1">El sistema reemplazará los marcadores por la información real de cada estudiante y su deuda. No se modifica ningún mensaje preestablecido.</p></div>
+          <label className="block text-sm font-semibold text-primary-900" htmlFor="mensaje-personalizado">Escribe el mensaje personalizado</label>
+          <textarea id="mensaje-personalizado" value={dialogo.mensajePersonalizado} maxLength={1500} rows={11} onChange={(event) => setDialogo({ ...dialogo, mensajePersonalizado: event.target.value })} className="w-full rounded-xl border border-primary-200 p-3 text-sm leading-6 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200" />
+          <div><p className="mb-2 text-sm font-semibold text-primary-900">Marcadores disponibles</p><div className="flex flex-wrap gap-2">{MARCADORES_PERSONALIZADOS.map((marcador) => <button key={marcador} type="button" onClick={() => setDialogo({ ...dialogo, mensajePersonalizado: `${dialogo.mensajePersonalizado || ''}${dialogo.mensajePersonalizado ? ' ' : ''}${marcador}` })} className="rounded-full border border-primary-300 bg-white px-3 py-1 text-xs font-semibold text-primary-800 transition hover:bg-primary-50">{marcador}</button>)}</div><p className="mt-2 text-xs text-gray-600">Usa los marcadores para insertar automáticamente apoderado, alumno, detalle y total pendiente.</p></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-3"><span className="text-xs text-gray-500">{dialogo.mensajePersonalizado?.length || 0}/1500 caracteres</span><div className="flex flex-wrap gap-2"><button type="button" disabled={procesando} className="inline-flex items-center justify-center rounded-lg border-2 border-primary-500 bg-white px-4 py-2 font-semibold text-primary-700 transition hover:bg-primary-50 hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => setDialogo({ ...dialogo, paso: 'TIPO' })}>Atrás</button><button type="button" disabled={procesando || !dialogo.mensajePersonalizado?.trim()} className="btn-primary" onClick={revisarMensajePersonalizado}>{procesando ? 'Generando…' : 'Ver vista previa'}</button></div></div>
         </div> : <div className="space-y-4">
-          <div className={`rounded-xl border p-3 ${niveles[dialogo.nivel - 1].color}`}><p className="font-bold">{niveles[dialogo.nivel - 1].icono} Nivel {dialogo.nivel} · {niveles[dialogo.nivel - 1].nombre}</p><p className="text-sm">Se prepararán mensajes personalizados para {dialogo.mensajes.length} estudiante(s).</p></div>
+          <div className={`rounded-xl border p-3 ${(niveles.find((tipo) => tipo.nivel === dialogo.nivel) || niveles[0]).color}`}><p className="font-bold">{(niveles.find((tipo) => tipo.nivel === dialogo.nivel) || niveles[0]).icono} Nivel {dialogo.nivel} · {(niveles.find((tipo) => tipo.nivel === dialogo.nivel) || niveles[0]).nombre}</p><p className="text-sm">Se prepararán mensajes personalizados para {dialogo.mensajes.length} estudiante(s).</p></div>
           {dialogo.nivel === 4 && <p className="text-sm text-red-800">Utiliza este nivel solo si ya hubo avisos o coordinaciones previas.</p>}
           {dialogo.omitidos > 0 && <p className="text-sm text-amber-800">{dialogo.omitidos} concepto(s) omitidos por las reglas actuales de elegibilidad.</p>}
           {!dialogo.mensajes.length && <p>No hay deudas elegibles para preparar.</p>}
