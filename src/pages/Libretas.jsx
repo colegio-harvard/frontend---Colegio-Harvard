@@ -360,12 +360,12 @@ function imprimirLibreta(
           const celdas = valores
             .map(
               (v) =>
-                `<td class="numeric-grade ${v !== "" && Number(v) <= 10 ? "low" : "high"}">${v === "" ? "" : String(v).padStart(2, "0")}</td><td class="letter-grade">${letraNumerica(v)}</td>`,
+                `<td class="numeric-grade ${v !== "" && Number(v) < 11 ? "low" : "high"}">${v === "" ? "" : String(v).padStart(2, "0")}</td><td class="letter-grade">${letraNumerica(v)}</td>`,
             )
             .join("");
           const promedioTexto =
             promedio === "" ? "" : promedio.toFixed(2).replace(/\.00$/, "");
-          return `<tr>${i === 0 ? `<td class="area" rowspan="${lista.length}"><span class="row-icon area-icon">${iconoArea(area)}</span><span>${esc(area)}</span></td>` : ""}<td class="course-name">${esc(c.curso)}</td>${celdas}<td class="numeric-grade ${promedio !== "" && promedio <= 10 ? "low" : "high"}">${promedioTexto}</td><td class="letter-grade">${letraNumerica(promedio)}</td></tr>`;
+          return `<tr>${i === 0 ? `<td class="area" rowspan="${lista.length}"><span class="row-icon area-icon">${iconoArea(area)}</span><span>${esc(area)}</span></td>` : ""}<td class="course-name">${esc(c.curso)}</td>${celdas}<td class="numeric-grade ${promedio !== "" && promedio < 11 ? "low" : "high"}">${promedioTexto}</td><td class="letter-grade">${letraNumerica(promedio)}</td></tr>`;
         })
         .join(""),
     )
@@ -1412,7 +1412,7 @@ export default function Libretas() {
                                 min="0"
                                 max="20"
                                 step="1"
-                                className={`input-field w-24 text-center font-bold ${notas[a.id] !== "" && Number(notas[a.id]) <= 10 ? "text-red-600" : "text-blue-700"}`}
+                                className={`input-field w-24 text-center font-bold ${notas[a.id] !== "" && Number(notas[a.id]) < 11 ? "text-red-600" : "text-blue-700"}`}
                                 value={notas[a.id] ?? ""}
                                 placeholder="00–20"
                                 disabled={periodoSoloLectura}
